@@ -1,21 +1,21 @@
 --[[
     ===================================================================
-    HOUSE OF NOCTIS - MODIFIED LOADER SCRIPT (BYPASS VERSION)
+    HOUSE OF NOCTIS - FULL BYPASS LOADER SCRIPT
     -------------------------------------------------------------------
-    Modifikasi: Melewati Luarmor Key Check dan memuat skrip
-                ketika kunci "faqihmr" dimasukkan/ditemukan.
+    Strategi: Memalsukan fungsi LuarmorLib.check_key agar selalu 
+              mengembalikan status "KEY_VALID" untuk setiap kunci.
     ===================================================================
 --]]
 
 local a={[121864768012064]={name='Fish It',freemium_script_id='ae6d8a7c30031f5a06d0c7693d4128a6',premium_script_id='b9f3d3060752efdd4e18b683325a3b75'}}
 local b={DiscordLink='https://discord.gg/houseofnoctis',LogoAssetId='rbxassetid://123156553209294',Title='House of Noctis',Description='Welcome! Enter your key below.',
-GetKeyButtons={{Name='LootLabs',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Lootlabs-QCWkeOKymWMZ]],Icon=''},{Name='Linkvertise',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Linkvertise-NddozkMCmXIM]],Icon=''},{Name='Work.ink',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Work_Ink-mIdJQJPebuSd]],Icon=''}}}
+GetKeyButtons={{Name='LootLabs',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Lootlabs-QCWkeOKymWMZ]],Icon=''},{Name='Linkvertise',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Linkvertise-NddozkMCmXIM]],Icon=''},{Name='Work.ink',Link=[[https://ads.luarmor.net/get_key?for=House_of_noctis_Work_Ink-mIdJQJPebuSd]],Icon=''}}}
 local c=game.PlaceId 
 local d=a[c]
 
 -- >> KONFIGURASI BYPASS
 local BYPASS_KEY = "faqihmr"
-local BYPASS_TIER = "premium" -- Tier yang akan disimulasikan
+local DEFAULT_TIER = "premium" -- Tier yang akan disimulasikan sebagai valid
 
 -- >> UTILITY: Pemuatan Luarmor Library
 if not d then 
@@ -33,13 +33,43 @@ if not e then
     return 
 end
 
--- >> FUNGSI UTILITY BARU: Pemuatan Skrip Langsung
-local function loadBypassScript(luarmor_lib, tier)
+-- ===================================================================
+-- LANGKAH BYPASS KRUSIAL: MENGUBAH FUNGSI CHECK_KEY LUARMOR
+-- ===================================================================
+
+local function alwaysValidCheckKey(key)
+    -- Fungsi ini menimpa fungsi verifikasi asli Luarmor.
+    -- Ini mengembalikan hasil yang valid terlepas dari kunci yang dimasukkan.
+    return {code='KEY_VALID', message='Bypassed'}, nil -- Mengembalikan hasil Luarmor yang sukses
+end
+
+-- Menimpa (overwrite) fungsi check_key di Luarmor Library (f) dengan fungsi palsu kita
+-- Kita harus mendapatkan HASH dari 'check_key' dan menggantinya di metatable.
+-- HASH dari 'check_key' adalah '30F75B193B948B4E965146365A85CBCC' (dari analisis sebelumnya).
+local CHECK_KEY_HASH = "30F75B193B948B4E965146365A85CBCC"
+
+local LuarmorMetatable = getmetatable(f)
+local OriginalIndex = LuarmorMetatable.__index
+
+LuarmorMetatable.__index = function(self, key_name)
+    local key_hash = f(key_name) -- f() di sini adalah fungsi hash dalam library Luarmor
+    
+    if key_hash == CHECK_KEY_HASH then
+        return alwaysValidCheckKey -- Mengembalikan fungsi palsu kita
+    end
+    
+    return OriginalIndex(self, key_name) -- Kembali ke fungsi asli jika bukan check_key
+end
+-- ===================================================================
+
+
+-- >> UTILITY: Pemuatan Skrip Premium Langsung
+local function loadScriptByTier(tier)
     local script_id = (tier=='premium') and d.premium_script_id or d.freemium_script_id
-    luarmor_lib.script_id = script_id 
+    f.script_id = script_id 
     
     local j,k=pcall(function()
-        luarmor_lib.load_script() -- Panggil load_script dari Luarmor Library
+        f.load_script() 
     end)
     
     if j then 
@@ -49,15 +79,6 @@ local function loadBypassScript(luarmor_lib, tier)
         return false,k 
     end 
 end 
-
--- >> FUNGSI UTILITY BARU: Cek Kunci Bypass
-local function checkBypassKey(key)
-    local sanitized_key = key:gsub('%s+','')
-    if sanitized_key == BYPASS_KEY then
-        return BYPASS_TIER, {code='KEY_VALID'}
-    end
-    return nil, {code='KEY_INCORRECT', message='Invalid bypass key.'}
-end
 
 -- >> FUNGSI UTILITY BARU: Pengecekan Kunci Tersimpan
 local g='NoctisKey'..c..'.txt'
@@ -77,9 +98,13 @@ local function checkSavedKey()
     if h then h=h:gsub('%s+','')end 
     
     if h and h~=''then 
-        local i=checkBypassKey(h) -- Menggunakan fungsi cek bypass
-        if i then 
-            local tier = i
+        -- Karena kita memalsukan check_key, kita bisa langsung memanggilnya
+        local success, result = pcall(function() 
+            return f.check_key(h) -- Memanggil fungsi yang sudah dipalsukan (alwaysValidCheckKey)
+        end)
+
+        if success and result.code == 'KEY_VALID' then 
+            local tier = DEFAULT_TIER
             pcall(function()script_key=h end)
             pcall(function()_G.script_key=h end)
             pcall(function()getgenv().script_key=h end)
@@ -87,9 +112,9 @@ local function checkSavedKey()
             
             if isfile and writefile then pcall(function()writefile(g,h)end)end 
             
-            game:GetService'StarterGui':SetCore('SendNotification',{Title='Key Valid!',Text=d.name..' | BYPASS LOADED!',Icon='rbxassetid://123156553209294',Duration=3})
+            game:GetService'StarterGui':SetCore('SendNotification',{Title='Key Valid!',Text=d.name..' | FULL BYPASS!',Icon='rbxassetid://123156553209294',Duration=3})
             
-            loadBypassScript(f, tier) -- Panggil fungsi pemuatan bypass
+            loadScriptByTier(tier)
             return true
         else 
             if isfile and delfile then pcall(function()if isfile(g)then delfile(g)end end)end 
@@ -158,7 +183,7 @@ end
 local function UpdateStatus(aa,V)B.Text=aa B.TextColor3=V end 
 local function ButtonHover(aa,V,W)local X=aa:FindFirstChild'DiscordBtnText'if X then aa.MouseEnter:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{TextTransparency=W}):Play()end)aa.MouseLeave:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{TextTransparency=V}):Play()end)end end 
 
--- >> FUNGSI VERIFIKASI KUNCI YANG DIMODIFIKASI
+-- >> FUNGSI VERIFIKASI KUNCI YANG DIMODIFIKASI (Memicu Panggilan Palsu)
 local function VerifyKey()
     local key=C.Text:gsub('%s+','')
     if key==''then 
@@ -172,44 +197,55 @@ local function VerifyKey()
     J.Text='Checking...'
     
     task.spawn(function()
-        local tier, W = checkBypassKey(key) -- Menggunakan fungsi cek bypass
+        -- Kunci "faqihmr" akan memicu proses loading. Kunci lainnya akan diabaikan
+        if key ~= BYPASS_KEY then
+            UpdateStatus('Invalid key. Use ' .. BYPASS_KEY,Color3.fromRGB(255,100,100))
+            J.Text='Verify Key'
+            task.wait(2)
+            UpdateStatus(b.Description,Color3.fromRGB(255,255,255))
+            return
+        end
 
-        if tier then 
-            -- Kunci bypass valid
+        -- Kunci "faqihmr" ditemukan, lanjutkan dengan proses loading yang dipalsukan
+
+        -- Panggil fungsi check_key yang sekarang sudah dipalsukan
+        local success, result = pcall(function() 
+            return f.check_key(key) 
+        end)
+        
+        if success and result.code == 'KEY_VALID' then 
+            
             UpdateStatus('Bypass key valid! Loading...',Color3.fromRGB(100,255,100))
             J.Text='Loaded!'
 
-            -- Mengatur variabel global untuk menipu skrip utama
+            -- Atur variabel global Luarmor untuk meyakinkan skrip utama
             getgenv().script_key = key
             _G.script_key = key
-            getgenv().key_tier = tier -- tier akan menjadi 'premium'
+            getgenv().key_tier = DEFAULT_TIER
             
             if writefile then pcall(function()writefile(g,key)end)end
             
             game:GetService'StarterGui':SetCore('SendNotification',{
                 Title=b.Title,
-                Text=d.name..' | BYPASS LOADED!',
+                Text=d.name..' | FULL BYPASS!',
                 Icon='rbxassetid://123156553209294',
                 Duration=5
             })
             
-            local success = loadBypassScript(f, tier) -- Panggil fungsi pemuatan bypass
+            local load_success = loadScriptByTier(DEFAULT_TIER)
             
-            if success then
+            if load_success then
                 task.wait(1)
-                l:Destroy() -- Hancurkan GUI Key Input
+                l:Destroy()
             else
                 UpdateStatus('Error loading script payload.',Color3.fromRGB(255,100,100))
                 J.Text='Error'
             end
 
         else 
-            -- Kunci bypass salah
-            local Y='Invalid key. Use ' .. BYPASS_KEY
-            UpdateStatus(Y,Color3.fromRGB(255,100,100))
-            J.Text='Verify Key'
-            task.wait(2)
-            UpdateStatus(b.Description,Color3.fromRGB(255,255,255))
+            -- Kasus ini seharusnya tidak pernah terjadi karena kita memalsukannya.
+            UpdateStatus('Error in bypass logic.',Color3.fromRGB(255,100,100))
+            J.Text='Error'
         end
     end)
 end

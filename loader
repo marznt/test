@@ -1,156 +1,170 @@
 --[[
     ===================================================================
-    MODIFIKASI LOADER SCRIPT - BYPASS KUNCI KHUSUS
+    HOUSE OF NOCTIS - MODIFIED LOADER SCRIPT (BYPASS VERSION)
     -------------------------------------------------------------------
-    Tujuan: Melewati verifikasi Luarmor dan memuat skrip
-            ketika kunci yang dimasukkan adalah "faqihmr".
+    Modifikasi: Melewati Luarmor Key Check dan memuat skrip
+                ketika kunci "faqihmr" dimasukkan/ditemukan.
     ===================================================================
 --]]
 
-local PLACE_ID = game.PlaceId
+local a={[121864768012064]={name='Fish It',freemium_script_id='ae6d8a7c30031f5a06d0c7693d4128a6',premium_script_id='b9f3d3060752efdd4e18b683325a3b75'}}
+local b={DiscordLink='https://discord.gg/houseofnoctis',LogoAssetId='rbxassetid://123156553209294',Title='House of Noctis',Description='Welcome! Enter your key below.',
+GetKeyButtons={{Name='LootLabs',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Lootlabs-QCWkeOKymWMZ]],Icon=''},{Name='Linkvertise',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Linkvertise-NddozkMCmXIM]],Icon=''},{Name='Work.ink',Link=[[https://ads.luarmor.net/get_key?for=House_of_Noctis_Work_Ink-mIdJQJPebuSd]],Icon=''}}}
+local c=game.PlaceId 
+local d=a[c]
 
--- Konfigurasi Game (Disalin dari skrip asli)
-local GAME_CONFIG = {
-    [121864768012064] = {
-        name = 'Fish It',
-        freemium_script_id = 'ae6d8a7c30031f5a06d0c7693d4128a6',
-        premium_script_id = 'b9f3d3060752efdd4e18b683325a3b75'
-    }
-}
-
--- Konfigurasi GUI (Disalin dari skrip asli)
-local GUI_CONFIG = {
-    DiscordLink = 'https://discord.gg/houseofnoctis',
-    LogoAssetId = 'rbxassetid://123156553209294',
-    Title = 'House of Noctis',
-    Description = 'Welcome! Enter your key below.',
-    GetKeyButtons = {
-        {Name = 'LootLabs', Link = [[https://ads.luarmor.net/get_key?for=House_of_Noctis_Lootlabs-QCWkeOKymWMZ]], Icon = ''},
-        {Name = 'Linkvertise', Link = [[https://ads.luarmor.net/get_key?for=House_of_Noctis_Linkvertise-NddozkMCmXIM]], Icon = ''},
-        {Name = 'Work.ink', Link = [[https://ads.luarmor.net/get_key?for=House_of_Noctis_Work_Ink-mIdJQJPebuSd]], Icon = ''}
-    }
-}
-
--- KODE KHUSUS UNTUK BYPASS
+-- >> KONFIGURASI BYPASS
 local BYPASS_KEY = "faqihmr"
-local KEY_FILENAME = 'NoctisKey' .. PLACE_ID .. '.txt'
-local GAME_DATA = GAME_CONFIG[PLACE_ID]
+local BYPASS_TIER = "premium" -- Tier yang akan disimulasikan
 
--- ===================================================================
--- FUNGSI MODIFIKASI
--- ===================================================================
+-- >> UTILITY: Pemuatan Luarmor Library
+if not d then 
+    game:GetService('StarterGui'):SetCore('SendNotification',{Title='Unsupported Game',Text='PlaceId: '..c..' not supported.',Icon='rbxassetid://123156553209294',Duration=10})
+    warn('Game not supported. PlaceId:',c)
+    return 
+end 
 
--- Fungsi untuk memuat Luarmor Key Check Library (diperlukan untuk fungsi load_script)
-local function LoadLuarmorLibrary()
-    local success, result = pcall(function()
-        -- Kita masih butuh library Luarmor yang dimuat (f) untuk fungsi load_script
-        return loadstring(game:HttpGet('https://sdkapi-public.luarmor.net/library.lua'))()
+local e,f=pcall(function()
+    return loadstring(game:HttpGet'https://sdkapi-public.luarmor.net/library.lua')()
+end)
+
+if not e then 
+    warn('Failed to load Luarmor library:',f)
+    return 
+end
+
+-- >> FUNGSI UTILITY BARU: Pemuatan Skrip Langsung
+local function loadBypassScript(luarmor_lib, tier)
+    local script_id = (tier=='premium') and d.premium_script_id or d.freemium_script_id
+    luarmor_lib.script_id = script_id 
+    
+    local j,k=pcall(function()
+        luarmor_lib.load_script() -- Panggil load_script dari Luarmor Library
     end)
     
-    if not success then
-        warn('Failed to load Luarmor library:', result)
-        game:GetService('StarterGui'):SetCore('SendNotification', {Title='Error', Text='Failed to load Luarmor library.', Duration=5})
-        return nil
+    if j then 
+        return true 
+    else
+        warn('Failed to load script:',k)
+        return false,k 
+    end 
+end 
+
+-- >> FUNGSI UTILITY BARU: Cek Kunci Bypass
+local function checkBypassKey(key)
+    local sanitized_key = key:gsub('%s+','')
+    if sanitized_key == BYPASS_KEY then
+        return BYPASS_TIER, {code='KEY_VALID'}
     end
-    return result
+    return nil, {code='KEY_INCORRECT', message='Invalid bypass key.'}
 end
 
--- Fungsi Pemuatan Skrip yang Disederhanakan (Langsung memuat Premium)
-local function LoadBypassScript(luarmor_lib)
-    local script_id = GAME_DATA.premium_script_id
-    luarmor_lib.script_id = script_id -- Mengatur ID skrip di library Luarmor
-
-    -- Kita tidak perlu mengatur 'script_key' di sini karena Luarmor tidak memverifikasinya,
-    -- tetapi kita memuat skrip dengan ID Premium
+-- >> FUNGSI UTILITY BARU: Pengecekan Kunci Tersimpan
+local g='NoctisKey'..c..'.txt'
+local function checkSavedKey()
+    local h 
+    pcall(function() if script_key and script_key~=''then h=script_key end end)
+    if not h then h=rawget(_G,'script_key')or _G.script_key end 
+    if not h then h=getgenv().script_key end 
     
-    local success, err = pcall(function()
-        luarmor_lib.load_script() -- Panggil fungsi load_script dari Luarmor
-    end)
+    if not h and isfile and readfile then 
+        local i,j=pcall(function()
+            return readfile(g)
+        end)
+        if i and j and j~=''then h=j:gsub('%s+','')end 
+    end 
     
-    if not success then
-        warn('Failed to load script:', err)
-        game:GetService('StarterGui'):SetCore('SendNotification', {Title='Error', Text='Failed to load script: ' .. tostring(err), Duration=5})
-        return false, err
-    end
-    return true
-end
-
--- Fungsi Cek Kunci yang Dimodifikasi
-local function CheckAndLoadKey(luarmor_lib, key_to_check)
-    local key = key_to_check or nil
+    if h then h=h:gsub('%s+','')end 
     
-    -- 1. Cek Kunci Tersimpan (seperti di skrip asli)
-    if not key then
-        local h pcall(function() if script_key and script_key~=''then h=script_key end end)
-        if not h then h=rawget(_G,'script_key')or _G.script_key end
-        if not h then h=getgenv().script_key end
-        if not h and isfile and readfile then
-            local i,j=pcall(function() return readfile(KEY_FILENAME)end)
-            if i and j and j~=''then h=j:gsub('%s+','')end
-        end
-        key = h and h:gsub('%s+','')
-    end
+    if h and h~=''then 
+        local i=checkBypassKey(h) -- Menggunakan fungsi cek bypass
+        if i then 
+            local tier = i
+            pcall(function()script_key=h end)
+            pcall(function()_G.script_key=h end)
+            pcall(function()getgenv().script_key=h end)
+            getgenv().key_tier=tier 
+            
+            if isfile and writefile then pcall(function()writefile(g,h)end)end 
+            
+            game:GetService'StarterGui':SetCore('SendNotification',{Title='Key Valid!',Text=d.name..' | BYPASS LOADED!',Icon='rbxassetid://123156553209294',Duration=3})
+            
+            loadBypassScript(f, tier) -- Panggil fungsi pemuatan bypass
+            return true
+        else 
+            if isfile and delfile then pcall(function()if isfile(g)then delfile(g)end end)end 
+        end 
+    end 
+    return false 
+end 
 
-    -- 2. Verifikasi Kunci Khusus
-    if key and key == BYPASS_KEY then
-        -- Kunci khusus ditemukan atau dimasukkan
-        pcall(function() script_key = key end)
-        pcall(function() _G.script_key = key end)
-        pcall(function() getgenv().script_key = key end)
-        getgenv().key_tier = 'premium_bypass'
-        
-        if isfile and writefile then pcall(function() writefile(KEY_FILENAME, key) end) end
-        
-        game:GetService('StarterGui'):SetCore('SendNotification',{
-            Title='Key Valid!',
-            Text=GAME_DATA.name..' | BYPASS LOADED!',
-            Icon=GUI_CONFIG.LogoAssetId,
-            Duration=5
-        })
-        
-        LoadBypassScript(luarmor_lib)
-        return true
-    elseif key and key ~= BYPASS_KEY and key_to_check then
-        -- Kunci yang dimasukkan tidak cocok dengan kunci bypass, anggap tidak valid
-        return false, {code='KEY_INCORRECT', message='Bypass key required.'}
-    end
-    
-    return false
-end
+-- Pengecekan kunci tersimpan
+if rawget(_G,'script_key')and not getgenv().script_key then getgenv().script_key=rawget(_G,'script_key')elseif _G.script_key and not getgenv().script_key then getgenv().script_key=_G.script_key end 
+if checkSavedKey()then return end 
 
--- ===================================================================
--- EKSEKUSI UTAMA
--- ===================================================================
+-- >> KODE PEMBUATAN GUI ASLI DIMULAI DI SINI
+local h=game:GetService'TweenService'local i=game:GetService'UserInputService'local j=game:GetService'Players'local k=j.LocalPlayer 
+local function GetGui()local l=Instance.new'ScreenGui'l.ScreenInsets=Enum.ScreenInsets.None l.ResetOnSpawn=false l.ZIndexBehavior=Enum.ZIndexBehavior.Sibling l.DisplayOrder=2147483647 l.Parent=game:GetService'CoreGui'return l end 
+local function Tween(l,m,n)return h:Create(l,m,n)end 
+local l=GetGui()local m=Instance.new'Frame'm.Name='Base'm.AnchorPoint=Vector2.new(0.5,0.5)m.BackgroundColor3=Color3.fromRGB(0,0,0)m.BackgroundTransparency=0.1 m.BorderSizePixel=0 m.Position=UDim2.fromScale(0.5,0.5)m.Size=UDim2.fromOffset(420,360)m.Parent=l 
+local n=Instance.new'UICorner'n.CornerRadius=UDim.new(0,10)n.Parent=m 
+local o=Instance.new'UIStroke'o.ApplyStrokeMode=Enum.ApplyStrokeMode.Border o.Color=Color3.fromRGB(255,255,255)o.Transparency=0.9 o.Parent=m 
+local p=Instance.new'Frame'p.Name='Topbar'p.BackgroundColor3=Color3.fromRGB(255,255,255)p.BackgroundTransparency=1 p.Size=UDim2.new(1,0,0,50)p.Parent=m 
+local q=Instance.new'Frame'q.AnchorPoint=Vector2.new(0,1)q.BackgroundColor3=Color3.fromRGB(255,255,255)q.BackgroundTransparency=0.9 q.BorderSizePixel=0 q.Position=UDim2.fromScale(0,1)q.Size=UDim2.new(1,0,0,1)q.Parent=p 
+local r=Instance.new'UIPadding'r.PaddingLeft=UDim.new(0,20)r.PaddingRight=UDim.new(0,20)r.Parent=p 
+local s=Instance.new'ImageLabel's.Name='Logo's.Image=b.LogoAssetId s.BackgroundTransparency=1 s.AnchorPoint=Vector2.new(0,0.5)s.Position=UDim2.fromScale(0,0.5)s.Size=UDim2.fromOffset(32,32)s.Parent=p 
+local t=Instance.new'UICorner't.CornerRadius=UDim.new(0,6)t.Parent=s 
+local u=Instance.new'TextLabel'u.Name='Title'u.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.SemiBold)u.Text=b.Title u.TextColor3=Color3.fromRGB(255,255,255)u.TextSize=16 u.TextTransparency=0.1 u.TextXAlignment=Enum.TextXAlignment.Center u.BackgroundTransparency=1 u.AnchorPoint=Vector2.new(0,0.5)u.Position=UDim2.fromScale(0.04,0.5)u.Size=UDim2.new(1,-80,0,20)u.Parent=p 
+local v=Instance.new'UIPadding'v.PaddingLeft=UDim.new(0,45)v.Parent=u 
+local w=Instance.new'TextButton'w.Name='CloseBtn'w.Text='X'w.FontFace=Font.new('rbxasset://fonts/families/SourceSansPro.json',Enum.FontWeight.Bold)w.TextColor3=Color3.fromRGB(255,255,255)w.TextScaled=true w.BackgroundTransparency=1 w.AnchorPoint=Vector2.new(1,0.5)w.Position=UDim2.new(1,0,0.5,0)w.Size=UDim2.fromOffset(15,15)w.Parent=p 
+local x=Instance.new'Frame'x.Name='Content'x.BackgroundTransparency=1 x.Position=UDim2.fromOffset(0,50)x.Size=UDim2.new(1,0,1,-50)x.Parent=m 
+local y=Instance.new'UIPadding'y.PaddingBottom=UDim.new(0,25)y.PaddingLeft=UDim.new(0,25)y.PaddingRight=UDim.new(0,25)y.PaddingTop=UDim.new(0,20)y.Parent=x 
+local z=Instance.new'UIListLayout'z.Padding=UDim.new(0,10)z.SortOrder=Enum.SortOrder.LayoutOrder z.Parent=x 
+local A=Instance.new'TextLabel'A.Name='GameInfo'A.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)A.Text='Game:'..d.name A.TextColor3=Color3.fromRGB(168,85,247)A.TextSize=12 A.TextTransparency=0.3 A.TextXAlignment=Enum.TextXAlignment.Center A.BackgroundTransparency=1 A.Size=UDim2.new(1,0,0,16)A.LayoutOrder=-1 A.Parent=x 
+local B=Instance.new'TextLabel'B.Name='Description'B.FontFace=Font.new'rbxassetid://12187365364'B.Text=b.Description B.TextColor3=Color3.fromRGB(255,255,255)B.TextSize=12 B.TextTransparency=0.5 B.TextXAlignment=Enum.TextXAlignment.Center B.TextWrapped=true B.BackgroundTransparency=1 B.Size=UDim2.new(1,0,0,16)B.Parent=x 
+local C=Instance.new'TextBox'C.Name='KeyInput'C.FontFace=Font.new'rbxassetid://12187365364'C.PlaceholderText='Paste your key here...'C.PlaceholderColor3=Color3.fromRGB(255,255,255)C.Text=''C.TextColor3=Color3.fromRGB(255,255,255)C.TextSize=13 C.TextTransparency=0.1 C.BackgroundColor3=Color3.fromRGB(255,255,255)C.BackgroundTransparency=0.95 C.BorderSizePixel=0 C.Size=UDim2.new(1,0,0,38)C.ClearTextOnFocus=false C.LayoutOrder=1 C.Parent=x 
+local D=Instance.new'UICorner'D.CornerRadius=UDim.new(0,6)D.Parent=C 
+local E=Instance.new'UIStroke'E.ApplyStrokeMode=Enum.ApplyStrokeMode.Border E.Color=Color3.fromRGB(255,255,255)E.Transparency=0.9 E.Parent=C 
+local F=Instance.new'UIPadding'F.PaddingLeft=UDim.new(0,12)F.PaddingRight=UDim.new(0,12)F.Parent=C 
+local G=Instance.new'TextButton'G.Name='SubmitBtn'G.Text=''G.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)G.RichText=true G.TextColor3=Color3.fromRGB(255,255,255)G.TextSize=13 G.TextTransparency=0.1 G.BackgroundColor3=Color3.fromRGB(255,255,255)G.BackgroundTransparency=0.95 G.BorderSizePixel=0 G.Size=UDim2.new(1,0,0,38)G.AutoButtonColor=false G.LayoutOrder=2 G.Parent=x 
+local H=Instance.new'UICorner'H.CornerRadius=UDim.new(0,6)H.Parent=G 
+local I=Instance.new'UIStroke'I.ApplyStrokeMode=Enum.ApplyStrokeMode.Border I.Color=Color3.fromRGB(255,255,255)I.Transparency=0.9 I.Parent=G 
+local J=Instance.new'TextLabel'J.Name='SubmitBtnText'J.Text='Verify Key'J.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)J.RichText=true J.TextColor3=Color3.fromRGB(255,255,255)J.TextSize=13 J.BackgroundTransparency=1 J.Size=UDim2.new(1,0,1,0)J.Parent=G 
+local K=Instance.new'UIGradient'K.Color=ColorSequence.new{ColorSequenceKeypoint.new(0,Color3.fromRGB(168,85,247)),ColorSequenceKeypoint.new(1,Color3.fromRGB(124,58,237))}K.Rotation=45 K.Parent=J 
+G.MouseEnter:Connect(function()Tween(G,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.9}):Play()end)
+G.MouseLeave:Connect(function()Tween(G,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.95}):Play()end)
+local L=Instance.new'Frame'L.Name='Divider1'L.BackgroundColor3=Color3.fromRGB(255,255,255)L.BackgroundTransparency=0.9 L.BorderSizePixel=0 L.Size=UDim2.new(1,0,0,1)L.LayoutOrder=2.5 L.Parent=x 
+local M=Instance.new'TextButton'M.Name='DiscordBtn'M.Text=''M.BackgroundTransparency=1 M.BorderSizePixel=0 M.Size=UDim2.new(1,0,0,20)M.AutoButtonColor=false M.LayoutOrder=3 M.Parent=x 
+local N=Instance.new'TextLabel'N.Name='DiscordBtnText'N.Text='Need support? Join our Discord'N.FontFace=Font.new'rbxassetid://12187365364'N.RichText=true N.TextColor3=Color3.fromRGB(255,255,255)N.TextSize=12 N.TextTransparency=0.5 N.BackgroundTransparency=1 N.Size=UDim2.new(1,0,1,0)N.Parent=M 
+local O=Instance.new'UIGradient'O.Color=ColorSequence.new{ColorSequenceKeypoint.new(0,Color3.fromRGB(255,255,255)),ColorSequenceKeypoint.new(0.6,Color3.fromRGB(255,255,255)),ColorSequenceKeypoint.new(0.61,Color3.fromRGB(168,85,247)),ColorSequenceKeypoint.new(1,Color3.fromRGB(124,58,237))}O.Parent=N 
+local P=Instance.new'Frame'P.Name='Divider2Container'P.BackgroundTransparency=1 P.Size=UDim2.new(1,0,0,20)P.LayoutOrder=3.5 P.Parent=x 
+local Q=Instance.new'Frame'Q.Name='Divider2Left'Q.BackgroundColor3=Color3.fromRGB(255,255,255)Q.BackgroundTransparency=0.9 Q.BorderSizePixel=0 Q.AnchorPoint=Vector2.new(0,0.5)Q.Position=UDim2.fromScale(0,0.5)Q.Size=UDim2.new(0.35,-5,0,1)Q.Parent=P 
+local R=Instance.new'TextLabel'R.Name='Divider2Text'R.Text='Get Key'R.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)R.TextColor3=Color3.fromRGB(255,255,255)R.TextSize=12 R.TextTransparency=0.5 R.BackgroundTransparency=1 R.AnchorPoint=Vector2.new(0.5,0.5)R.Position=UDim2.fromScale(0.5,0.5)R.Size=UDim2.fromOffset(60,20)R.Parent=P 
+local S=Instance.new'Frame'S.Name='Divider2Right'S.BackgroundColor3=Color3.fromRGB(255,255,255)S.BackgroundTransparency=0.9 S.BorderSizePixel=0 S.AnchorPoint=Vector2.new(1,0.5)S.Position=UDim2.fromScale(1,0.5)S.Size=UDim2.new(0.35,-5,0,1)S.Parent=P 
+local T=Instance.new'Frame'T.Name='GetKeyContainer'T.BackgroundTransparency=1 T.Size=UDim2.new(1,0,0,38)T.LayoutOrder=4 T.Parent=x 
+local U=Instance.new'UIListLayout'U.Padding=UDim.new(0,8)U.FillDirection=Enum.FillDirection.Horizontal U.SortOrder=Enum.SortOrder.LayoutOrder U.Parent=T 
 
-if not GAME_DATA then 
-    game:GetService('StarterGui'):SetCore('SendNotification',{Title='Unsupported Game',Text='PlaceId: '..PLACE_ID..' not supported.',Icon=GUI_CONFIG.LogoAssetId,Duration=10})
-    warn('Game not supported. PlaceId:', PLACE_ID)
-    return 
-end
+for V,W in ipairs(b.GetKeyButtons)do 
+    local X=Instance.new'TextButton'X.Name='GetKeyBtn'..V X.Text=''X.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)X.TextColor3=Color3.fromRGB(255,255,255)X.TextSize=12 X.TextTransparency=0.1 X.BackgroundColor3=Color3.fromRGB(255,255,255)X.BackgroundTransparency=0.95 X.BorderSizePixel=0 X.Size=UDim2.new(0.32,0,1,0)X.AutoButtonColor=false X.Parent=T 
+    local Y=Instance.new'UICorner'Y.CornerRadius=UDim.new(0,6)Y.Parent=X 
+    local Z=Instance.new'UIStroke'Z.ApplyStrokeMode=Enum.ApplyStrokeMode.Border Z.Color=Color3.fromRGB(255,255,255)Z.Transparency=0.9 Z.Parent=X 
+    local _=Instance.new'TextLabel'_.Name='GetKeyBtnText'_.Text=W.Icon..' '..W.Name _.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)_.RichText=true _.TextColor3=Color3.fromRGB(255,255,255)_.TextSize=12 _.BackgroundTransparency=1 _.Size=UDim2.new(1,0,1,0)_.Parent=X 
+    local aa=Instance.new'UIGradient'aa.Color=ColorSequence.new{ColorSequenceKeypoint.new(0,Color3.fromRGB(168,85,247)),ColorSequenceKeypoint.new(1,Color3.fromRGB(124,58,237))}aa.Rotation=45 aa.Parent=_ 
+    X.MouseEnter:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.9}):Play()end)
+    X.MouseLeave:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.95}):Play()end)
+    X.MouseButton1Click:Connect(function()setclipboard(W.Link)B.Text=W.Name..' link copied!'B.TextColor3=Color3.fromRGB(100,255,100)task.wait(2)B.Text=b.Description B.TextColor3=Color3.fromRGB(255,255,255)end)
+end 
 
-local LuarmorLib = LoadLuarmorLibrary()
-if not LuarmorLib then 
-    return 
-end
+local function UpdateStatus(aa,V)B.Text=aa B.TextColor3=V end 
+local function ButtonHover(aa,V,W)local X=aa:FindFirstChild'DiscordBtnText'if X then aa.MouseEnter:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{TextTransparency=W}):Play()end)aa.MouseLeave:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{TextTransparency=V}):Play()end)end end 
 
--- 1. Coba Muat Kunci Bypass Tersimpan
-if CheckAndLoadKey(LuarmorLib) then 
-    return 
-end
-
--- ===================================================================
--- PENGATURAN GUI (Mempertahankan kode GUI asli dari file loader)
--- ===================================================================
-
-local h=game:GetService'TweenService'local i=game:GetService'UserInputService'local j=game:GetService'Players'local k=j.LocalPlayer local function GetGui()local l=Instance.new'ScreenGui'l.ScreenInsets=Enum.ScreenInsets.None l.ResetOnSpawn=false l.ZIndexBehavior=Enum.ZIndexBehavior.Sibling l.DisplayOrder=2147483647 l.Parent=game:GetService'CoreGui'return l end local function Tween(l,m,n)return h:Create(l,m,n)end local l=GetGui()local m=Instance.new'Frame'm.Name='Base'm.AnchorPoint=Vector2.new(0.5,0.5)m.BackgroundColor3=Color3.fromRGB(0,0,0)m.BackgroundTransparency=0.1 m.BorderSizePixel=0 m.Position=UDim2.fromScale(0.5,0.5)m.Size=UDim2.fromOffset(420,360)m.Parent=l local n=Instance.new'UICorner'n.CornerRadius=UDim.new(0,10)n.Parent=m local o=Instance.new'UIStroke'o.ApplyStrokeMode=Enum.ApplyStrokeMode.Border o.Color=Color3.fromRGB(255,255,255)o.Transparency=0.9 o.Parent=m local p=Instance.new'Frame'p.Name='Topbar'p.BackgroundColor3=Color3.fromRGB(255,255,255)p.BackgroundTransparency=1 p.Size=UDim2.new(1,0,0,50)p.Parent=m local q=Instance.new'Frame'q.AnchorPoint=Vector2.new(0,1)q.BackgroundColor3=Color3.fromRGB(255,255,255)q.BackgroundTransparency=0.9 q.BorderSizePixel=0 q.Position=UDim2.fromScale(0,1)q.Size=UDim2.new(1,0,0,1)q.Parent=p local r=Instance.new'UIPadding'r.PaddingLeft=UDim.new(0,20)r.PaddingRight=UDim.new(0,20)r.Parent=p local s=Instance.new'ImageLabel's.Name='Logo's.Image=GUI_CONFIG.LogoAssetId s.BackgroundTransparency=1 s.AnchorPoint=Vector2.new(0,0.5)s.Position=UDim2.fromScale(0,0.5)s.Size=UDim2.fromOffset(32,32)s.Parent=p local t=Instance.new'UICorner't.CornerRadius=UDim.new(0,6)t.Parent=s local u=Instance.new'TextLabel'u.Name='Title'u.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.SemiBold)u.Text=GUI_CONFIG.Title u.TextColor3=Color3.fromRGB(255,255,255)u.TextSize=16 u.TextTransparency=0.1 u.TextXAlignment=Enum.TextXAlignment.Center u.BackgroundTransparency=1 u.AnchorPoint=Vector2.new(0,0.5)u.Position=UDim2.fromScale(0.04,0.5)u.Size=UDim2.new(1,-80,0,20)u.Parent=p local v=Instance.new'UIPadding'v.PaddingLeft=UDim.new(0,45)v.Parent=u local w=Instance.new'TextButton'w.Name='CloseBtn'w.Text='X'w.FontFace=Font.new('rbxasset://fonts/families/SourceSansPro.json',Enum.FontWeight.Bold)w.TextColor3=Color3.fromRGB(255,255,255)w.TextScaled=true w.BackgroundTransparency=1 w.AnchorPoint=Vector2.new(1,0.5)w.Position=UDim2.new(1,0,0.5,0)w.Size=UDim2.fromOffset(15,15)w.Parent=p local x=Instance.new'Frame'x.Name='Content'x.BackgroundTransparency=1 x.Position=UDim2.fromOffset(0,50)x.Size=UDim2.new(1,0,1,-50)x.Parent=m local y=Instance.new'UIPadding'y.PaddingBottom=UDim.new(0,25)y.PaddingLeft=UDim.new(0,25)y.PaddingRight=UDim.new(0,25)y.PaddingTop=UDim.new(0,20)y.Parent=x local z=Instance.new'UIListLayout'z.Padding=UDim.new(0,10)z.SortOrder=Enum.SortOrder.LayoutOrder z.Parent=x local A=Instance.new'TextLabel'A.Name='GameInfo'A.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)A.Text='Game:'..GAME_DATA.name A.TextColor3=Color3.fromRGB(168,85,247)A.TextSize=12 A.TextTransparency=0.3 A.TextXAlignment=Enum.TextXAlignment.Center A.BackgroundTransparency=1 A.Size=UDim2.new(1,0,0,16)A.LayoutOrder=-1 A.Parent=x local B=Instance.new'TextLabel'B.Name='Description'B.FontFace=Font.new'rbxassetid://12187365364'B.Text=GUI_CONFIG.Description B.TextColor3=Color3.fromRGB(255,255,255)B.TextSize=12 B.TextTransparency=0.5 B.TextXAlignment=Enum.TextXAlignment.Center B.TextWrapped=true B.BackgroundTransparency=1 B.Size=UDim2.new(1,0,0,16)B.Parent=x local C=Instance.new'TextBox'C.Name='KeyInput'C.FontFace=Font.new'rbxassetid://12187365364'C.PlaceholderText='Paste your key here...'C.PlaceholderColor3=Color3.fromRGB(255,255,255)C.Text=''C.TextColor3=Color3.fromRGB(255,255,255)C.TextSize=13 C.TextTransparency=0.1 C.BackgroundColor3=Color3.fromRGB(255,255,255)C.BackgroundTransparency=0.95 C.BorderSizePixel=0 C.Size=UDim2.new(1,0,0,38)C.ClearTextOnFocus=false C.LayoutOrder=1 C.Parent=x local D=Instance.new'UICorner'D.CornerRadius=UDim.new(0,6)D.Parent=C local E=Instance.new'UIStroke'E.ApplyStrokeMode=Enum.ApplyStrokeMode.Border E.Color=Color3.fromRGB(255,255,255)E.Transparency=0.9 E.Parent=C local F=Instance.new'UIPadding'F.PaddingLeft=UDim.new(0,12)F.PaddingRight=UDim.new(0,12)F.Parent=C local G=Instance.new'TextButton'G.Name='SubmitBtn'G.Text=''G.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)G.RichText=true G.TextColor3=Color3.fromRGB(255,255,255)G.TextSize=13 G.TextTransparency=0.1 G.BackgroundColor3=Color3.fromRGB(255,255,255)G.BackgroundTransparency=0.95 G.BorderSizePixel=0 G.Size=UDim2.new(1,0,0,38)G.AutoButtonColor=false G.LayoutOrder=2 G.Parent=x local H=Instance.new'UICorner'H.CornerRadius=UDim.new(0,6)H.Parent=G local I=Instance.new'UIStroke'I.ApplyStrokeMode=Enum.ApplyStrokeMode.Border I.Color=Color3.fromRGB(255,255,255)I.Transparency=0.9 I.Parent=G local J=Instance.new'TextLabel'J.Name='SubmitBtnText'J.Text='Verify Key'J.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)J.RichText=true J.TextColor3=Color3.fromRGB(255,255,255)J.TextSize=13 J.BackgroundTransparency=1 J.Size=UDim2.new(1,0,1,0)J.Parent=G local K=Instance.new'UIGradient'K.Color=ColorSequence.new{ColorSequenceKeypoint.new(0,Color3.fromRGB(168,85,247)),ColorSequenceKeypoint.new(1,Color3.fromRGB(124,58,237))}K.Rotation=45 K.Parent=J G.MouseEnter:Connect(function()Tween(G,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.9}):Play()end)G.MouseLeave:Connect(function()Tween(G,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.95}):Play()end)local L=Instance.new'Frame'L.Name='Divider1'L.BackgroundColor3=Color3.fromRGB(255,255,255)L.BackgroundTransparency=0.9 L.BorderSizePixel=0 L.Size=UDim2.new(1,0,0,1)L.LayoutOrder=2.5 L.Parent=x local M=Instance.new'TextButton'M.Name='DiscordBtn'M.Text=''M.BackgroundTransparency=1 M.BorderSizePixel=0 M.Size=UDim2.new(1,0,0,20)M.AutoButtonColor=false M.LayoutOrder=3 M.Parent=x local N=Instance.new'TextLabel'N.Name='DiscordBtnText'N.Text='Need support? Join our Discord'N.FontFace=Font.new'rbxassetid://12187365364'N.RichText=true N.TextColor3=Color3.fromRGB(255,255,255)N.TextSize=12 N.TextTransparency=0.5 N.BackgroundTransparency=1 N.Size=UDim2.new(1,0,1,0)N.Parent=M local O=Instance.new'UIGradient'O.Color=ColorSequence.new{ColorSequenceKeypoint.new(0,Color3.fromRGB(255,255,255)),ColorSequenceKeypoint.new(0.6,Color3.fromRGB(255,255,255)),ColorSequenceKeypoint.new(0.61,Color3.fromRGB(168,85,247)),ColorSequenceKeypoint.new(1,Color3.fromRGB(124,58,237))}O.Parent=N local P=Instance.new'Frame'P.Name='Divider2Container'P.BackgroundTransparency=1 P.Size=UDim2.new(1,0,0,20)P.LayoutOrder=3.5 P.Parent=x local Q=Instance.new'Frame'Q.Name='Divider2Left'Q.BackgroundColor3=Color3.fromRGB(255,255,255)Q.BackgroundTransparency=0.9 Q.BorderSizePixel=0 Q.AnchorPoint=Vector2.new(0,0.5)Q.Position=UDim2.fromScale(0,0.5)Q.Size=UDim2.new(0.35,-5,0,1)Q.Parent=P local R=Instance.new'TextLabel'R.Name='Divider2Text'R.Text='Get Key'R.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)R.TextColor3=Color3.fromRGB(255,255,255)R.TextSize=12 R.TextTransparency=0.5 R.BackgroundTransparency=1 R.AnchorPoint=Vector2.new(0.5,0.5)R.Position=UDim2.fromScale(0.5,0.5)R.Size=UDim2.fromOffset(60,20)R.Parent=P local S=Instance.new'Frame'S.Name='Divider2Right'S.BackgroundColor3=Color3.fromRGB(255,255,255)S.BackgroundTransparency=0.9 S.BorderSizePixel=0 S.AnchorPoint=Vector2.new(1,0.5)S.Position=UDim2.fromScale(1,0.5)S.Size=UDim2.new(0.35,-5,0,1)S.Parent=P local T=Instance.new'Frame'T.Name='GetKeyContainer'T.BackgroundTransparency=1 T.Size=UDim2.new(1,0,0,38)T.LayoutOrder=4 T.Parent=x local U=Instance.new'UIListLayout'U.Padding=UDim.new(0,8)U.FillDirection=Enum.FillDirection.Horizontal U.SortOrder=Enum.SortOrder.LayoutOrder U.Parent=T for V,W in ipairs(GUI_CONFIG.GetKeyButtons)do local X=Instance.new'TextButton'X.Name='GetKeyBtn'..V X.Text=''X.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)X.TextColor3=Color3.fromRGB(255,255,255)X.TextSize=12 X.TextTransparency=0.1 X.BackgroundColor3=Color3.fromRGB(255,255,255)X.BackgroundTransparency=0.95 X.BorderSizePixel=0 X.Size=UDim2.new(0.32,0,1,0)X.AutoButtonColor=false X.Parent=T local Y=Instance.new'UICorner'Y.CornerRadius=UDim.new(0,6)Y.Parent=X local Z=Instance.new'UIStroke'Z.ApplyStrokeMode=Enum.ApplyStrokeMode.Border Z.Color=Color3.fromRGB(255,255,255)Z.Transparency=0.9 Z.Parent=X local _=Instance.new'TextLabel'_.Name='GetKeyBtnText'_.Text=W.Icon..' '..W.Name _.FontFace=Font.new('rbxassetid://12187365364',Enum.FontWeight.Medium)_.RichText=true _.TextColor3=Color3.fromRGB(255,255,255)_.TextSize=12 _.BackgroundTransparency=1 _.Size=UDim2.new(1,0,1,0)_.Parent=X local aa=Instance.new'UIGradient'aa.Color=ColorSequence.new{ColorSequenceKeypoint.new(0,Color3.fromRGB(168,85,247)),ColorSequenceKeypoint.new(1,Color3.fromRGB(124,58,237))}aa.Rotation=45 aa.Parent=_ X.MouseEnter:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.9}):Play()end)X.MouseLeave:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{BackgroundTransparency=0.95}):Play()end)X.MouseButton1Click:Connect(function()setclipboard(W.Link)B.Text=W.Name..' link copied!'B.TextColor3=Color3.fromRGB(100,255,100)task.wait(2)B.Text=GUI_CONFIG.Description B.TextColor3=Color3.fromRGB(255,255,255)end)end local function UpdateStatus(aa,V)B.Text=aa B.TextColor3=V end local function ButtonHover(aa,V,W)local X=aa:FindFirstChild'DiscordBtnText'if X then aa.MouseEnter:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{TextTransparency=W}):Play()end)aa.MouseLeave:Connect(function()Tween(X,TweenInfo.new(0.2,Enum.EasingStyle.Sine),{TextTransparency=V}):Play()end)end end 
-
--- FUNGSI VerifyKey ASLI DIGANTI DENGAN LOGIKA BYPASS
+-- >> FUNGSI VERIFIKASI KUNCI YANG DIMODIFIKASI
 local function VerifyKey()
     local key=C.Text:gsub('%s+','')
     if key==''then 
         UpdateStatus('Please enter a key!',Color3.fromRGB(255,100,100))
         task.wait(2)
-        UpdateStatus(GUI_CONFIG.Description,Color3.fromRGB(255,255,255))
+        UpdateStatus(b.Description,Color3.fromRGB(255,255,255))
         return 
     end 
     
@@ -158,22 +172,57 @@ local function VerifyKey()
     J.Text='Checking...'
     
     task.spawn(function()
-        local V = CheckAndLoadKey(LuarmorLib, key) -- Panggil fungsi cek yang baru
-        
-        if V then 
-            -- Berhasil dimuat oleh CheckAndLoadKey
+        local tier, W = checkBypassKey(key) -- Menggunakan fungsi cek bypass
+
+        if tier then 
+            -- Kunci bypass valid
             UpdateStatus('Bypass key valid! Loading...',Color3.fromRGB(100,255,100))
             J.Text='Loaded!'
-            task.wait(1)
-            l:Destroy()
+
+            -- Mengatur variabel global untuk menipu skrip utama
+            getgenv().script_key = key
+            _G.script_key = key
+            getgenv().key_tier = tier -- tier akan menjadi 'premium'
+            
+            if writefile then pcall(function()writefile(g,key)end)end
+            
+            game:GetService'StarterGui':SetCore('SendNotification',{
+                Title=b.Title,
+                Text=d.name..' | BYPASS LOADED!',
+                Icon='rbxassetid://123156553209294',
+                Duration=5
+            })
+            
+            local success = loadBypassScript(f, tier) -- Panggil fungsi pemuatan bypass
+            
+            if success then
+                task.wait(1)
+                l:Destroy() -- Hancurkan GUI Key Input
+            else
+                UpdateStatus('Error loading script payload.',Color3.fromRGB(255,100,100))
+                J.Text='Error'
+            end
+
         else 
             -- Kunci bypass salah
-            UpdateStatus('Invalid key. Requires ' .. BYPASS_KEY,Color3.fromRGB(255,100,100))
+            local Y='Invalid key. Use ' .. BYPASS_KEY
+            UpdateStatus(Y,Color3.fromRGB(255,100,100))
             J.Text='Verify Key'
             task.wait(2)
-            UpdateStatus(GUI_CONFIG.Description,Color3.fromRGB(255,255,255))
+            UpdateStatus(b.Description,Color3.fromRGB(255,255,255))
         end
     end)
 end
 
-ButtonHover(M,0.5,0.3)w.MouseButton1Click:Connect(function()l:Destroy()end)M.MouseButton1Click:Connect(function()setclipboard(GUI_CONFIG.DiscordLink)UpdateStatus('Discord link copied!',Color3.fromRGB(100,255,100))task.wait(2)UpdateStatus(GUI_CONFIG.Description,Color3.fromRGB(255,255,255))end)G.MouseButton1Click:Connect(function()VerifyKey()end)C.FocusLost:Connect(function(aa)if aa then VerifyKey()end end)local aa,V,W,X p.InputBegan:Connect(function(Y)if Y.UserInputType==Enum.UserInputType.MouseButton1 then aa=true W=Y.Position X=m.Position Y.Changed:Connect(function()if Y.UserInputState==Enum.UserInputState.End then aa=false end end)end end)p.InputChanged:Connect(function(Y)if Y.UserInputType==Enum.UserInputType.MouseMovement then V=Y end end)i.InputChanged:Connect(function(Y)if Y==V and aa then local Z=Y.Position-W m.Position=UDim2.new(X.X.Scale,X.X.Offset+Z.X,X.Y.Scale,X.Y.Offset+Z.Y)end end)game:GetService'StarterGui':SetCore('SendNotification',{Title=GUI_CONFIG.Title,Text='Key system loaded for '..GAME_DATA.name,Icon=GUI_CONFIG.LogoAssetId,Duration=3})
+ButtonHover(M,0.5,0.3)
+w.MouseButton1Click:Connect(function()l:Destroy()end)
+M.MouseButton1Click:Connect(function()setclipboard(b.DiscordLink)UpdateStatus('Discord link copied!',Color3.fromRGB(100,255,100))task.wait(2)UpdateStatus(b.Description,Color3.fromRGB(255,255,255))end)
+G.MouseButton1Click:Connect(function()VerifyKey()end)
+C.FocusLost:Connect(function(aa)if aa then VerifyKey()end end)
+
+local aa,V,W,X 
+p.InputBegan:Connect(function(Y)if Y.UserInputType==Enum.UserInputType.MouseButton1 then aa=true W=Y.Position X=m.Position Y.Changed:Connect(function()if Y.UserInputState==Enum.UserInputState.End then aa=false end end)end end)
+p.InputChanged:Connect(function(Y)if Y.UserInputType==Enum.UserInputType.MouseMovement then V=Y end end)
+i.InputChanged:Connect(function(Y)if Y==V and aa then local Z=Y.Position-W m.Position=UDim2.new(X.X.Scale,X.X.Offset+Z.X,X.Y.Scale,X.Y.Offset+Z.Y)end end)
+
+game:GetService'StarterGui':SetCore('SendNotification',{Title=b.Title,Text='Key system loaded for '..d.name,Icon='rbxassetid://123156553209294',Duration=3})
